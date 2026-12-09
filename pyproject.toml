@@ -1,0 +1,38 @@
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[project]
+name = "tarsim"
+version = "0.1.0"
+description = "Local editor for evidence-linked, editable technical figures"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+  "deepagents>=0.7.46",
+  "fastapi>=0.115,<1",
+  "langchain-openai>=1.8.8",
+  "langgraph>=1.2.25",
+  "langgraph-checkpoint-sqlite>=3.1.3",
+  "openai>=3.66.0",
+  "pillow>=13.0.0",
+  "playwright>=1.65.3",
+  "pydantic>=2.10,<3",
+  "pyyaml>=6.0.4",
+  "uvicorn>=0.34,<1",
+]
+
+[project.scripts]
+tarsim = "tarsim.__main__:main"
+
+[dependency-groups]
+dev = [
+  "httpx>=0.28,<1",
+  "pytest>=8.3,<9",
+]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]

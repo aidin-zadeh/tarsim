@@ -1,0 +1,16 @@
+id: web-articles-and-newsletters
+defaults:
+  labels: direct
+  narrow_layout: prefer_single_column
+  export_width_px: 1200
+  export_format: png
+checks:
+  preview_width_css_px: 360
+  label_size:
+    minimum_css_px: 14
+    severity: advisory
+profiles:
+  web-article-inline:
+    formats: [png, svg]
+  newsletter-body:
+    formats: [png]

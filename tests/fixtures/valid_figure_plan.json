@@ -1,0 +1,67 @@
+{
+  "schema_version": "tarsim.figure-plan.v1",
+  "figure_id": "p01-pretraining-adaptation",
+  "revision": 1,
+  "brief_revision": 1,
+  "title": "Pretraining and task adaptation",
+  "caption": "Broad pretraining creates a shared model that can be reused through several adaptation routes.",
+  "alt_text": "Broad pretraining leads to a shared checkpoint and then to target-task adaptation.",
+  "sources": [
+    {
+      "id": "p01-chapter",
+      "kind": "markdown",
+      "role": "evidence",
+      "path": "tests/fixtures/p01/p01-source.md",
+      "label": "What Is a Foundation Model?"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "shared-learning",
+      "kind": "fact",
+      "statement": "Broad training produces a common starting point that can be reused for target tasks.",
+      "status": "located",
+      "locator": {
+        "kind": "line-range",
+        "source_id": "p01-chapter",
+        "start_line": 5,
+        "end_line": 5,
+        "excerpt": "produces one shared checkpoint"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "broad-pretraining",
+      "type": "shape",
+      "semantic_role": "process",
+      "label": "Broad pretraining",
+      "evidence_ids": ["shared-learning"]
+    },
+    {
+      "id": "shared-checkpoint",
+      "type": "shape",
+      "semantic_role": "shared-model",
+      "label": "Shared checkpoint",
+      "evidence_ids": ["shared-learning"]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "pretraining-produces-checkpoint",
+      "source_id": "broad-pretraining",
+      "target_id": "shared-checkpoint",
+      "kind": "produces",
+      "direction": "forward",
+      "evidence_ids": ["shared-learning"]
+    }
+  ],
+  "constraints": [
+    {
+      "kind": "order",
+      "targets": ["broad-pretraining", "shared-checkpoint"],
+      "axis": "x",
+      "strength": "required"
+    }
+  ]
+}

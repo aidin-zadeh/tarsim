@@ -1,0 +1,92 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/
+
+# Private design notes and prototype source material
+/.docs/
+
+# Tarsim local projects, checkpoints, and runtime output
+.tarsim/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+
+# Python bytecode and interpreter artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+
+# Python environments and package managers
+.venv/
+venv/
+env/
+ENV/
+.uv-cache/
+.pip-cache/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+
+# Python tests, coverage, typing, and lint caches
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.hypothesis/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.tox/
+.nox/
+
+# React, TypeScript, Vite, and Node
+web/node_modules/
+web/dist/
+web/coverage/
+web/.vite/
+web/.cache/
+web/*.tsbuildinfo
+web/vite.config.js
+web/vite.config.js.map
+web/vite.config.d.ts
+.eslintcache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Playwright browser-test output
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# Logs, temporary files, and process state
+*.log
+*.pid
+*.pid.lock
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Editors and operating systems
+.idea/
+.vscode/
+.fleet/
+.DS_Store
+Thumbs.db
+Desktop.ini

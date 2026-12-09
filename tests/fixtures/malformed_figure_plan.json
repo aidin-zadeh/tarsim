@@ -1,0 +1,29 @@
+{
+  "schema_version": "tarsim.figure-plan.v1",
+  "figure_id": "broken-plan",
+  "revision": 1,
+  "brief_revision": 1,
+  "title": "Broken plan",
+  "caption": "This fixture has a dangling relationship endpoint.",
+  "alt_text": "A malformed figure plan.",
+  "sources": [],
+  "evidence": [],
+  "elements": [
+    {
+      "id": "only-node",
+      "type": "shape",
+      "semantic_role": "process",
+      "label": "Only node"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "dangling-link",
+      "source_id": "only-node",
+      "target_id": "missing-node",
+      "kind": "leads-to",
+      "direction": "forward"
+    }
+  ],
+  "constraints": []
+}
