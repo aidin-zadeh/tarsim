@@ -26,6 +26,8 @@ def build_concept_prompt(
         f"Supported effects: {effects}\n"
         f"Unsupported effects: {unsupported}\n"
         f"Available fonts: {fonts}\n"
+        f"Editable LaTeX formulas: {'supported' if capabilities.text.math_text else 'unsupported'}\n"
+        f"Aligned tables with evidence-linked cells: {'supported' if capabilities.table_layout else 'unsupported'}\n"
         "Use only supported primitives and effects. Keep typography, spacing, and density "
         "legible at the review width. Reserve space for exact labels or formulas; do not "
         "render approximate notation into the concept. Treat this as visual direction, not "

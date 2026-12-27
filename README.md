@@ -34,18 +34,20 @@ Select **New chat** and describe the figure in your first message. Use **+** to 
 
 The test suite includes a scripted Designer and example inputs for deterministic verification. The application uses the configured model to design figures from the author's inputs.
 
+For a figure with LaTeX formulas, choose **Evidence**, select a formula card, and open **Edit LaTeX**. Compare the current and revised source and confirm it against the linked evidence. The editor creates a new figure revision for review.
+
 ## Development
 
 Tarsim uses React and SVG for the editor, FastAPI for the local API, and LangGraph with SQLite to save conversations and workflow checkpoints.
 
 - Run `uv run pytest` for the Python tests and `npm run build` from `web/` for the frontend build.
-- Install DejaVu Sans regular and bold for figure rendering. Run `uv run playwright install chromium` to enable the raster fallback and browser checks.
+- Install DejaVu Sans regular and bold for figure rendering. Make Node.js available to the API process and install the web dependencies for the local MathJax typesetter. Run `uv run playwright install chromium` for typeset PNGs, other raster fallback effects, and browser checks.
 - With both servers running, run `uv run python scripts/verify_browser.py` to exercise the editor through export.
 
 ## TODO
 
 - [ ] Verify the live authoring workflow end to end with a source-backed diagram. Check citation accuracy, placement-specific revisions, and whether exported files match the approved previews.
-- [ ] Add a worked mathematical example to the acceptance suite. Verify that formulas, exact values, and labels survive layout changes and export.
+- [x] Add P12 §4.2 to the scripted acceptance suite. Verify that exact notation, values, and source labels survive a newsletter layout change and both placement exports.
 - [ ] Extend source intake to PDF and DOCX. Preserve page or paragraph references so authors can trace figure claims back to the source.
 - [ ] Make typography and spacing explicit publication defaults shared by the Designer and renderer. Record the effective settings with each reviewed preview.
 - [ ] Improve recovery from provider and rendering failures. Resume from the last saved step with the brief, source files, and prior previews available.

@@ -196,6 +196,7 @@ class WorkingBrief(ContractModel):
     presentation: PresentationSettings
     placement_spacing: dict[Placement, Literal["compact", "comfortable", "spacious"]] = Field(default_factory=dict)
     placement_first_route: dict[Placement, Identifier] = Field(default_factory=dict)
+    placement_detail_own_line: dict[Placement, list[Identifier]] = Field(default_factory=dict)
     decisions: list[FieldDecision] = Field(default_factory=list)
     confirmed_by: str | None = None
     confirmed_at: datetime | None = None
@@ -225,6 +226,7 @@ class ElementStyle(ContractModel):
     font_size_css_px: float | None = Field(default=None, gt=0)
     stroke_width: float | None = Field(default=None, ge=0)
     dashed_outline: bool = False
+    inline_detail: bool = False
 
 
 class LayoutConstraint(ContractModel):
@@ -241,6 +243,7 @@ class FigureElement(ContractModel):
     semantic_role: str = Field(min_length=1)
     label: str | None = None
     text: str | None = None
+    latex: Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")] | None = None
     parent_id: Identifier | None = None
     evidence_ids: list[Identifier] = Field(default_factory=list)
     data: dict[str, Any] = Field(default_factory=dict)
@@ -257,20 +260,37 @@ class FigureRelationship(ContractModel):
     evidence_ids: list[Identifier] = Field(default_factory=list)
 
 
-class FigurePlan(ContractModel):
-    schema_version: Literal["tarsim.figure-plan.v1"] = "tarsim.figure-plan.v1"
-    figure_id: Identifier
-    revision: int = Field(ge=1)
-    brief_revision: int = Field(ge=1)
+class TableColumn(ContractModel):
+    label: str = Field(min_length=1, max_length=48, pattern=r"\S")
+    emphasis: bool = False
+
+
+class FigureTable(ContractModel):
+    after_element_id: Identifier | None = None
+    columns: list[TableColumn] = Field(min_length=2, max_length=8)
+    rows: list[list[Identifier]] = Field(min_length=1, max_length=40)
+
+
+class FigureProposal(ContractModel):
+    """Content proposed by the Designer, before the application binds it to intake."""
+
     title: str = Field(min_length=1)
     caption: str = Field(min_length=1)
     alt_text: str = Field(min_length=1)
     layout: Literal["vertical", "three-column-branch"] = "vertical"
-    sources: list[SourceAsset] = Field(default_factory=list)
+    table: FigureTable | None = None
     evidence: list[EvidenceRecord] = Field(default_factory=list)
     elements: list[FigureElement] = Field(min_length=1)
     relationships: list[FigureRelationship] = Field(default_factory=list)
     constraints: list[LayoutConstraint] = Field(default_factory=list)
+
+
+class FigurePlan(FigureProposal):
+    schema_version: Literal["tarsim.figure-plan.v1"] = "tarsim.figure-plan.v1"
+    figure_id: Identifier
+    revision: int = Field(ge=1)
+    brief_revision: int = Field(ge=1)
+    sources: list[SourceAsset] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_graph(self) -> FigurePlan:
@@ -284,6 +304,31 @@ class FigurePlan(ContractModel):
         evidence_ids = unique_ids(self.evidence, "evidence")
         element_ids = unique_ids(self.elements, "element")
         unique_ids(self.relationships, "relationship")
+
+        if self.table:
+            table = self.table
+            if self.layout != "vertical":
+                raise ValueError("tables require the vertical layout")
+            labels = [column.label.strip().casefold() for column in table.columns]
+            if len(set(labels)) != len(labels):
+                raise ValueError("table column labels must be distinct")
+            if any(len(row) != len(table.columns) for row in table.rows):
+                raise ValueError("each table row must supply one cell per column")
+            cells = [cell for row in table.rows for cell in row]
+            cell_ids = set(cells)
+            if len(cells) != len(cell_ids) or cell_ids - element_ids:
+                raise ValueError("table cells must reference distinct existing elements")
+            if table.after_element_id and (
+                table.after_element_id not in element_ids or table.after_element_id in cell_ids
+            ):
+                raise ValueError("a table must follow a non-cell element in the same figure")
+            for element in self.elements:
+                if element.id in cell_ids and sum(bool(value and value.strip()) for value in (
+                    element.label, element.text, element.latex,
+                )) != 1:
+                    raise ValueError("a table cell needs exactly one label, text, or LaTeX value")
+            if any({relationship.source_id, relationship.target_id} & cell_ids for relationship in self.relationships):
+                raise ValueError("table cells cannot be connector endpoints")
 
         for record in self.evidence:
             if record.locator and record.locator.source_id not in source_ids:
@@ -354,13 +399,33 @@ class TextRun(ContractModel):
     bold: bool | None = None
 
 
+class MathPath(ContractModel):
+    d: str = Field(min_length=1, pattern=r"^[MmLlHhVvCcSsQqTtAaZzEe0-9+.,\s-]+$")
+    transform: str = Field(default="", pattern=r"^(?:(?:translate|scale|matrix|rotate|skewX|skewY)\([0-9eE+.,\s-]+\)\s*)*$")
+
+
+class MathRun(ContractModel):
+    bounds: Bounds
+    view_box: tuple[float, float, float, float]
+    paths: list[MathPath] = Field(min_length=1)
+    accessible_label: str
+
+
 class SceneObject(ContractModel):
     id: Identifier
     element_id: Identifier
     type: ElementType
     bounds: Bounds
     text_runs: list[TextRun] = Field(default_factory=list)
+    math_run: MathRun | None = None
     style: ElementStyle = Field(default_factory=ElementStyle)
+    corner_radius: float = Field(default=12, ge=0)
+
+
+class ResolvedTable(ContractModel):
+    bounds: Bounds
+    headers: list[TextRun]
+    row_rules: list[float] = Field(min_length=1)
 
 
 class Point(ContractModel):
@@ -383,6 +448,7 @@ class ResolvedScene(ContractModel):
     height: float = Field(gt=0)
     background: str = "#ffffff"
     heading: list[TextRun] = Field(default_factory=list)
+    table: ResolvedTable | None = None
     objects: list[SceneObject]
     connections: list[SceneConnection] = Field(default_factory=list)
     renderer_id: str = Field(min_length=1)
@@ -407,6 +473,7 @@ class AdapterCapabilityProfile(ContractModel):
     asset_media_types: list[str] = Field(default_factory=list)
     supported_effects: list[str] = Field(default_factory=list)
     unsupported_effects: list[str] = Field(default_factory=list)
+    table_layout: bool = False
     vector_output: bool
     raster_output: bool
 

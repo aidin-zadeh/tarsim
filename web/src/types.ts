@@ -21,6 +21,7 @@ export interface WorkingBrief {
     output_formats: OutputFormat[];
   };
   decisions: FieldDecision[];
+  placement_detail_own_line?: Partial<Record<Placement, string[]>>;
 }
 
 export interface EvidenceRecord {
@@ -41,6 +42,7 @@ export interface FigureElement {
   semantic_role: string;
   label?: string;
   text?: string;
+  latex?: string | null;
   evidence_ids: string[];
 }
 
@@ -52,6 +54,11 @@ export interface FigurePlan {
   alt_text: string;
   evidence: EvidenceRecord[];
   elements: FigureElement[];
+  table?: {
+    after_element_id?: string | null;
+    columns: Array<{ label: string; emphasis: boolean }>;
+    rows: string[][];
+  } | null;
 }
 
 export interface Bounds {
@@ -65,6 +72,13 @@ export interface SceneObject {
   id: string;
   element_id: string;
   bounds: Bounds;
+  corner_radius?: number;
+  math_run?: {
+    bounds: Bounds;
+    view_box: [number, number, number, number];
+    paths: Array<{ d: string; transform: string }>;
+    accessible_label: string;
+  } | null;
   text_runs: Array<{
     text: string;
     x: number;
@@ -79,6 +93,7 @@ export interface SceneObject {
     text_color?: string;
     stroke_width?: number;
     dashed_outline?: boolean;
+    inline_detail?: boolean;
   };
 }
 
@@ -110,6 +125,7 @@ export interface RenderVariant {
     height: number;
     background?: string;
     heading?: Array<SceneObject["text_runs"][number]>;
+    table?: { bounds: Bounds; headers: SceneObject["text_runs"]; row_rules: number[] } | null;
     objects: SceneObject[];
     connections: SceneConnection[];
   };

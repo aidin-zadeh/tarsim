@@ -18,6 +18,12 @@ from ..sources import SourceResolutionError, resolve_line_locator
 from .runtime import PrototypeWorkflow
 
 
+class FormulaEditRequest(BaseModel):
+    element_id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
+    latex: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+    expected_preview: str = Field(min_length=1)
+
+
 class TurnRequest(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
     placement: Placement = Placement.WEB_ARTICLE_INLINE
@@ -26,6 +32,7 @@ class TurnRequest(BaseModel):
     live: bool = False
     files: list[IntakeFile] = Field(default_factory=list, max_length=6)
     approve_preview: str | None = None
+    formula_edit: FormulaEditRequest | None = None
 
 
 class PlacementRequest(BaseModel):
@@ -137,6 +144,16 @@ class ProjectConversation:
         def respond(text: str) -> dict:
             return {"messages": [AIMessage(content=text, additional_kwargs=attachments)]}
 
+        if request.formula_edit:
+            if pending != "author-review" and status.get("phase") != "exported":
+                raise WorkflowError("Open a rendered figure before editing a formula.")
+            edit = request.formula_edit
+            updated = self.service.edit_formula(
+                project_id, placement, edit.element_id, edit.latex, edit.expected_preview,
+            )
+            attachments["figure"] = _figure(updated, placement)
+            return respond("The formula has been updated. Review both placements before approving them.")
+
         if request.approve_preview:
             if pending != "author-review" and status.get("phase") != "exported":
                 return respond("The workflow is not awaiting figure approval.")
@@ -225,6 +242,22 @@ class ProjectConversation:
                 f"I moved {route_order[1]} to the first route in the {_placement_name(placement)}. "
                 "Review the revised preview before approving it."
             )
+        own_line = re.fullmatch(
+            r"(?:please )?(?:put|move|show) (?:the )?(.+?) (?:on|onto) its own line"
+            r"(?: (?:in|for) (?:the )?(newsletter(?: body)?|web article(?: inline)?)(?: layout)?)?",
+            command,
+        )
+        if own_line and project.current_plan:
+            if own_line[2]:
+                placement = NEWSLETTER if own_line[2].startswith("newsletter") else WEB
+            updated = self.service.put_detail_on_own_line(
+                project_id, placement, own_line[1], request.text,
+                base_brief_revision=project.current_brief_revision,
+            )
+            attachments["figure"] = _figure(updated, placement)
+            if updated.current_brief_revision == project.current_brief_revision:
+                return respond(f"{own_line[1].capitalize()} already has its own line in the {_placement_name(placement)}.")
+            return respond(f"I put {own_line[1]} on its own line in the {_placement_name(placement)}. Review the revised preview before approving it.")
         if command in {"show figure", "review figure", "show previews"}:
             attachments["figure"] = _figure(project, placement)
             return respond(f"Here is the current {_placement_name(placement)} preview.")

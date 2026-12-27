@@ -57,6 +57,18 @@ def scene_svg(scene: ResolvedScene, plan: FigurePlan, *, draft: bool = False) ->
             f'<text x="{run.x:g}" y="{run.y:g}" font-family="{html.escape(run.font_family)}" '
             f'font-weight="700" font-size="{run.font_size:g}" fill="#172e2b">{html.escape(run.text)}</text>'
         )
+    if scene.table:
+        table = scene.table
+        bounds = table.bounds
+        parts.append(
+            f'<rect x="{bounds.x:g}" y="{bounds.y:g}" width="{bounds.width:g}" '
+            f'height="{table.row_rules[0] - bounds.y:g}" fill="#eef1e9"/>'
+        )
+        for run in table.headers:
+            parts.append(
+                f'<text x="{run.x:g}" y="{run.y:g}" font-family="{html.escape(run.font_family)}" '
+                f'font-weight="700" font-size="{run.font_size:g}" fill="#172e2b">{html.escape(run.text)}</text>'
+            )
     for connection in scene.connections:
         points = " ".join(f"{point.x:g},{point.y:g}" for point in connection.points)
         parts.append(
@@ -68,11 +80,12 @@ def scene_svg(scene: ResolvedScene, plan: FigurePlan, *, draft: bool = False) ->
         fill = _paint(item.style.fill, "#f7f8fb")
         stroke = _paint(item.style.stroke, "#52616b")
         dash = ' stroke-dasharray="6 4"' if item.style.dashed_outline else ""
+        stroke_width = item.style.stroke_width if item.style.stroke_width is not None else 1.5
         parts.append(f'<g id="{html.escape(item.id)}" data-element-id="{html.escape(item.element_id)}">')
         parts.append(
             f'<rect x="{bounds.x:g}" y="{bounds.y:g}" width="{bounds.width:g}" '
-            f'height="{bounds.height:g}" rx="12" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="{item.style.stroke_width or 1.5:g}"{dash}/>'
+            f'height="{bounds.height:g}" rx="{item.corner_radius:g}" fill="{fill}" '
+            f'stroke="{stroke}" stroke-width="{stroke_width:g}"{dash}/>'
         )
         for index, run in enumerate(item.text_runs):
             weight = "700" if (run.bold if run.bold is not None else index == 0) else "400"
@@ -82,7 +95,29 @@ def scene_svg(scene: ResolvedScene, plan: FigurePlan, *, draft: bool = False) ->
                 f'font-size="{run.font_size:g}" font-weight="{weight}" '
                 f'fill="{color}">{html.escape(run.text)}</text>'
             )
+        if item.math_run:
+            formula = item.math_run
+            bounds = formula.bounds
+            view_box = " ".join(f"{value:g}" for value in formula.view_box)
+            parts.append(
+                f'<svg x="{bounds.x:g}" y="{bounds.y:g}" width="{bounds.width:g}" '
+                f'height="{bounds.height:g}" viewBox="{view_box}" role="img" '
+                f'aria-label="{html.escape(formula.accessible_label)}" fill="{_paint(item.style.text_color, "#14212b")}">'
+            )
+            parts.extend(f'<path d="{path.d}" transform="{path.transform}"/>' for path in formula.paths)
+            parts.append("</svg>")
         parts.append("</g>")
+    if scene.table:
+        table = scene.table
+        bounds = table.bounds
+        parts.append(
+            f'<rect x="{bounds.x:g}" y="{bounds.y:g}" width="{bounds.width:g}" height="{bounds.height:g}" '
+            'fill="none" stroke="#b6c5b8" pointer-events="none"/>'
+        )
+        parts.extend(
+            f'<line x1="{bounds.x:g}" y1="{y:g}" x2="{bounds.x + bounds.width:g}" y2="{y:g}" stroke="#c7d2c8"/>'
+            for y in table.row_rules
+        )
     if draft:
         parts.append(
             f'<text x="{scene.width / 2:g}" y="{scene.height - 14:g}" text-anchor="middle" '
@@ -151,6 +186,8 @@ def write_pillow_png(
     target_width: int | None = None,
     draft: bool = False,
 ) -> None:
+    if any(item.math_run for item in scene.objects):
+        raise ValueError("Pillow cannot render formula outlines.")
     scale = (target_width or int(scene.width)) / scene.width
     width = round(scene.width * scale)
     height = round(scene.height * scale)
@@ -161,6 +198,17 @@ def write_pillow_png(
             (round(run.x * scale), round(run.y * scale)), run.text, anchor="ls",
             font=_font(round(run.font_size * scale), bold=True), fill="#172e2b",
         )
+    if scene.table:
+        table = scene.table
+        bounds = table.bounds
+        draw.rectangle(tuple(round(value * scale) for value in (
+            bounds.x, bounds.y, bounds.x + bounds.width, table.row_rules[0],
+        )), fill="#eef1e9")
+        for run in table.headers:
+            draw.text(
+                (round(run.x * scale), round(run.y * scale)), run.text, anchor="ls",
+                font=_font(round(run.font_size * scale), bold=True), fill="#172e2b",
+            )
     for connection in scene.connections:
         points = [(round(point.x * scale), round(point.y * scale)) for point in connection.points]
         draw.line(points, fill="#445964", width=max(2, round(2 * scale)))
@@ -186,12 +234,13 @@ def write_pillow_png(
             round(value * scale)
             for value in (bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height)
         )
+        stroke_width = item.style.stroke_width if item.style.stroke_width is not None else 1.5
         draw.rounded_rectangle(
             box,
-            radius=max(4, round(12 * scale)),
+            radius=round(item.corner_radius * scale),
             fill=item.style.fill or "#f7f8fb",
-            outline=item.style.stroke or "#52616b",
-            width=max(1, round((item.style.stroke_width or 1.5) * scale)),
+            outline=(item.style.stroke or "#52616b") if stroke_width else None,
+            width=max(1, round(stroke_width * scale)),
         )
         for index, run in enumerate(item.text_runs):
             size = max(10, round(run.font_size * scale))
@@ -202,6 +251,18 @@ def write_pillow_png(
                 font=_font(size, bold=run.bold if run.bold is not None else index == 0),
                 anchor="ls",
             )
+    if scene.table:
+        table = scene.table
+        bounds = table.bounds
+        left, right = round(bounds.x * scale), round((bounds.x + bounds.width) * scale)
+        rule_width = max(1, round(scale))
+        draw.rectangle(
+            (left, round(bounds.y * scale), right, round((bounds.y + bounds.height) * scale)),
+            outline="#b6c5b8", width=rule_width,
+        )
+        for y in table.row_rules:
+            line_y = round(y * scale)
+            draw.line((left, line_y, right, line_y), fill="#c7d2c8", width=rule_width)
     if draft:
         message = "DRAFT — REVIEW PENDING"
         font = _font(max(12, round(12 * scale)))
@@ -221,7 +282,7 @@ class ChromiumRasterizer:
             browser = playwright.chromium.launch(headless=True)
             page = browser.new_page(viewport={"width": width, "height": max(200, width)})
             page.set_content(f"<html><body style='margin:0'>{svg}</body></html>")
-            locator = page.locator("svg")
+            locator = page.locator("body > svg")
             locator.evaluate("(svg, width) => { svg.style.width = width + 'px'; svg.style.height = 'auto'; svg.style.display = 'block'; }", width)
             page.evaluate("document.fonts.ready")
             locator.screenshot(path=str(output))
@@ -239,7 +300,9 @@ def write_png_with_fallback(
     fallback: RasterFallback | None = None,
     draft: bool = False,
 ) -> str:
-    required = required_effects or set()
+    required = set(required_effects or ())
+    if any(item.math_run for item in scene.objects):
+        required.add("math-paths")
     supported = pillow_effects or {"solid-fill", "rounded-corners", "straight-connectors"}
     if required <= supported:
         write_pillow_png(scene, output, target_width=target_width, draft=draft)

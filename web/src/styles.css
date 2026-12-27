@@ -105,6 +105,8 @@ a { color: var(--accent); }
 .canvas-connection:hover { stroke-width: 4; }
 .evidence-card, .finding { padding: .5rem .7rem; background: #edf3ed; border-left: 3px solid #6c9280; }
 .evidence-card p { margin: .35rem 0; }
+.formula-editor code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.formula-editor textarea { display: block; width: 100%; margin: .35rem 0; resize: vertical; }
 .live-choice { display: flex; align-items: flex-start; gap: .35rem; }
 .success { color: #17633c; font-weight: 650; }
 .error-banner { padding: .7rem 1.2rem; background: #fff0e9; color: #7b2b1d; }

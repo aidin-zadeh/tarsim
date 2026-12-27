@@ -99,7 +99,21 @@ function hasPreview(message: ChatMessage): boolean {
   return Boolean(message.figure || message.concept_path);
 }
 
-function FigurePanel({ figure, project, pending, busy, onSelect, onCompare, onApprove }: {
+function FormulaEditor({ latex, busy, onApply }: {
+  latex: string; busy: boolean; onApply: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState(latex);
+  return <details className="formula-editor">
+    <summary>Edit LaTeX</summary>
+    <p>Current formula <code>{latex}</code></p>
+    <label>Revised LaTeX <textarea value={draft} maxLength={1000} rows={3}
+      onChange={(event) => setDraft(event.target.value)} /></label>
+    <button type="button" disabled={busy || !draft.trim() || draft.trim() === latex}
+      onClick={() => onApply(draft.trim())}>Confirm formula matches evidence and apply</button>
+  </details>;
+}
+
+function FigurePanel({ figure, project, pending, busy, onSelect, onCompare, onApprove, onEditFormula }: {
   figure: ChatFigure;
   project: TarsimProject;
   pending: boolean;
@@ -107,12 +121,17 @@ function FigurePanel({ figure, project, pending, busy, onSelect, onCompare, onAp
   onSelect: (placement: Placement, id: string) => void;
   onCompare: (figure: ChatFigure) => void;
   onApprove: (figure: ChatFigure) => void;
+  onEditFormula: (figure: ChatFigure, id: string, latex: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
   const [view, setView] = useState<"png" | "svg" | "inspect">("png");
   const { variant } = figure;
   const current = project.variants[variant.placement]?.preview_png_path === variant.preview_png_path;
   const approved = current && Boolean(project.approvals[variant.placement]);
+  const latex = current && selected
+    ? project.plans.find((plan) => plan.revision === figure.plan_revision)
+      ?.elements.find((element) => element.id === selected)?.latex
+    : null;
   const blocked = variant.findings.some((finding) => finding.status === "open" && finding.severity !== "advisory");
   function controls() {
     return <div className="figure-controls mode-controls" aria-label="Figure view">
@@ -139,6 +158,8 @@ function FigurePanel({ figure, project, pending, busy, onSelect, onCompare, onAp
       {figure.evidence[selected]?.length
         ? figure.evidence[selected].map((statement) => <p key={statement}>{statement}</p>)
         : <p>No linked evidence.</p>}
+      {latex && <FormulaEditor key={selected} latex={latex} busy={busy}
+        onApply={(value) => onEditFormula(figure, selected, value)} />}
     </div>}
     {variant.findings.filter((finding) => finding.status === "open").map((finding) =>
       <p className="finding" key={finding.id}>{finding.message}</p>)}
@@ -516,6 +537,10 @@ export default function App() {
             })}
             onApprove={(figure) => void send(`Approve the ${figure.variant.placement.replaceAll("-", " ")} preview`, {
               placement: figure.variant.placement, approve_preview: figure.variant.preview_png_path,
+            })}
+            onEditFormula={(figure, id, latex) => void send(`Apply checked LaTeX to ${id}.`, {
+              placement: figure.variant.placement,
+              formula_edit: { element_id: id, latex, expected_preview: figure.variant.preview_png_path },
             })}
           />}
         </div>

@@ -30,6 +30,7 @@ export const api = {
     reference_preview?: string;
     live?: boolean;
     approve_preview?: string;
+    formula_edit?: { element_id: string; latex: string; expected_preview: string };
     files?: IntakeFile[];
   }) => request<ChatResult>(`/api/v1/projects/${projectId}/chat`, {
     method: "POST", body: JSON.stringify(turn)

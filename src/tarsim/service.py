@@ -19,6 +19,7 @@ from .contracts import (
     ConceptArtifact,
     ConceptStatus,
     DecisionOrigin,
+    EditOperation,
     ElementType,
     ExportArtifact,
     FindingSeverity,
@@ -54,13 +55,16 @@ def _sha256_file(path: Path) -> str:
 
 
 def _raster_effects(scene: ResolvedScene) -> set[str]:
-    return {"dashed-outline"} if any(item.style.dashed_outline for item in scene.objects) else set()
+    effects = {"dashed-outline"} if any(item.style.dashed_outline for item in scene.objects) else set()
+    if any(item.math_run for item in scene.objects):
+        effects.add("math-paths")
+    return effects
 
 
 def default_capabilities() -> AdapterCapabilityProfile:
     return AdapterCapabilityProfile(
         adapter_id="shared-svg-pillow",
-        display_name="Shared SVG and Pillow scene",
+        display_name="Shared SVG with Pillow or Chromium PNG",
         output_formats=[OutputFormat.PNG, OutputFormat.SVG],
         primitives=[
             ElementType.SHAPE,
@@ -73,11 +77,12 @@ def default_capabilities() -> AdapterCapabilityProfile:
         text=TextCapabilities(
             font_families=["DejaVu Sans"],
             exact_line_breaks=True,
-            math_text=False,
+            math_text=True,
         ),
         asset_media_types=["image/png", "image/jpeg", "image/svg+xml"],
-        supported_effects=["solid-fill", "rounded-corners", "straight-connectors"],
+        supported_effects=["solid-fill", "rounded-corners", "straight-connectors", "math-paths"],
         unsupported_effects=["dashed-outline", "mesh-gradient", "blur", "complex-mask"],
+        table_layout=True,
         vector_output=True,
         raster_output=True,
     )
@@ -228,6 +233,8 @@ class TarsimService:
                 plan, placement,
                 spacing=project.current_brief.placement_spacing.get(placement, "comfortable"),
                 first_route=project.current_brief.placement_first_route.get(placement),
+                detail_own_line=project.current_brief.placement_detail_own_line.get(placement),
+                math_script=self.repository_root / "web" / "typeset.cjs",
             )
             payload = json.dumps(scene.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
             scene_hash = hashlib.sha256(payload.encode()).hexdigest()
@@ -335,6 +342,40 @@ class TarsimService:
         project.pending_decision = f"Review the revised {placement.value.replace('-', ' ')} preview."
         return self._render_placements(project, (placement,))
 
+    def put_detail_on_own_line(
+        self, project_id: str, placement: Placement, label: str, prompt: str,
+        *, base_brief_revision: int,
+    ) -> TarsimProject:
+        project = self.load(project_id)
+        plan = project.current_plan
+        brief = project.current_brief
+        variant = project.variants.get(placement)
+        if plan is None or plan.layout != "vertical" or variant is None:
+            raise WorkflowError("render a vertical card layout before moving text onto its own line")
+        if brief.revision != base_brief_revision:
+            raise WorkflowError("the working brief changed; review it and retry")
+        matches = [
+            element for element in plan.elements
+            if (element.label or "").casefold() == label.casefold()
+            and element.style.inline_detail and (element.text or element.latex)
+        ]
+        if len(matches) != 1:
+            raise WorkflowError("choose one card with inline detail by its exact label")
+        element = matches[0]
+        item = next(item for item in variant.scene.objects if item.element_id == element.id)
+        runs = item.text_runs
+        inline = (
+            bool(runs) and item.math_run.bounds.x > runs[0].x
+            if item.math_run else len(runs) == 2 and runs[0].y == runs[1].y
+        )
+        if not inline:
+            return project
+        revised = brief.model_copy(deep=True)
+        revised.placement_detail_own_line.setdefault(placement, []).append(element.id)
+        return self._save_placement_choice(
+            project, revised, placement, f"detail_position.{element.id}", "own-line", prompt,
+        )
+
     def render_and_repair(self, project_id: str, *, live: bool = False) -> TarsimProject:
         """Render, return findings to the Designer, and apply at most two targeted repairs."""
 
@@ -404,6 +445,10 @@ class TarsimService:
 
     def apply_edit(self, project_id: str, edit: ProposedEdit) -> TarsimProject:
         project = self.load(project_id)
+        return self.store.save(self._edited_project(project, edit))
+
+    @staticmethod
+    def _edited_project(project: TarsimProject, edit: ProposedEdit) -> TarsimProject:
         plan = project.current_plan
         if plan is None:
             raise WorkflowError("there is no figure plan to edit")
@@ -414,7 +459,27 @@ class TarsimService:
         project.approvals = {}
         project.status = ProjectStatus.AUTHOR_REVIEW
         project.pending_decision = "Review the revised render."
-        return self.store.save(project)
+        return project
+
+    def edit_formula(
+        self, project_id: str, placement: Placement, element_id: str, latex: str, expected_preview: str,
+    ) -> TarsimProject:
+        project = self.load(project_id)
+        plan = project.current_plan
+        variant = project.variants.get(placement)
+        if plan is None or variant is None or variant.preview_png_path != expected_preview:
+            raise WorkflowError("That preview has been superseded. Open the current figure before editing LaTeX.")
+        element = next((item for item in plan.elements if item.id == element_id), None)
+        if element is None or element.latex is None:
+            raise WorkflowError("Select an existing formula to edit its LaTeX.")
+        if element.latex == latex:
+            return project
+        edited = self._edited_project(project, ProposedEdit(
+            figure_id=plan.figure_id, base_revision=plan.revision, change_kind="content",
+            reason="Author checked the revised LaTeX against the linked evidence.",
+            operations=[EditOperation(op="replace", path=f"/elements/{element_id}/latex", value=latex)],
+        ))
+        return self._render_placements(edited, (Placement.WEB_ARTICLE_INLINE, Placement.NEWSLETTER_BODY))
 
     def acknowledge_finding(
         self,

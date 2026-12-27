@@ -20,7 +20,9 @@ def apply_proposed_edit(plan: FigurePlan, edit: ProposedEdit) -> FigurePlan:
     payload = plan.model_dump(mode="python")
     for operation in edit.operations:
         parts = [part for part in operation.path.split("/") if part]
-        if len(parts) == 3 and parts[0] == "elements" and parts[2] in {"label", "text"}:
+        if len(parts) == 3 and parts[0] == "elements" and parts[2] in {"label", "text", "latex"}:
+            if parts[2] == "latex" and edit.change_kind != "content":
+                raise EditConflictError("LaTeX edits require content review.")
             element = next(
                 (item for item in payload["elements"] if item["id"] == parts[1]),
                 None,

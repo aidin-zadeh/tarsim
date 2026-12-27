@@ -35,6 +35,13 @@ export function FigureCanvas({
       <rect width="100%" height="100%" fill={scene.background ?? "#fff"} />
       {scene.heading?.map((run) => <text key={run.y} x={run.x} y={run.y}
         fontFamily={run.font_family} fontSize={run.font_size} fontWeight={700} fill="#172e2b">{run.text}</text>)}
+      {scene.table && <g>
+        <rect x={scene.table.bounds.x} y={scene.table.bounds.y} width={scene.table.bounds.width}
+          height={scene.table.row_rules[0] - scene.table.bounds.y} fill="#eef1e9" />
+        {scene.table.headers.map((run, index) =>
+          <text key={index} x={run.x} y={run.y} fontFamily={run.font_family}
+            fontSize={run.font_size} fontWeight={700} fill="#172e2b">{run.text}</text>)}
+      </g>}
       {scene.connections.map((connection) => (
         <polyline
           key={connection.id}
@@ -75,7 +82,7 @@ export function FigureCanvas({
               y={object.bounds.y}
               width={object.bounds.width}
               height={object.bounds.height}
-              rx="12"
+              rx={object.corner_radius ?? 12}
               fill={object.style.fill ?? "#f7f8fb"}
               stroke={selected ? "#d05a3a" : object.style.stroke ?? "#52616b"}
               strokeWidth={selected ? 4 : object.style.stroke_width ?? 1.5}
@@ -94,9 +101,26 @@ export function FigureCanvas({
                 {run.text}
               </text>
             ))}
+            {object.math_run && <svg
+              x={object.math_run.bounds.x} y={object.math_run.bounds.y}
+              width={object.math_run.bounds.width} height={object.math_run.bounds.height}
+              viewBox={object.math_run.view_box.join(" ")}
+              role="img" aria-label={object.math_run.accessible_label}
+              fill={object.style.text_color ?? "#14212b"}
+            >
+              {object.math_run.paths.map((path, index) =>
+                <path key={index} d={path.d} transform={path.transform || undefined} />)}
+            </svg>}
           </g>
         );
       })}
+      {scene.table && <g pointerEvents="none" aria-hidden="true">
+        <rect x={scene.table.bounds.x} y={scene.table.bounds.y} width={scene.table.bounds.width}
+          height={scene.table.bounds.height} fill="none" stroke="#b6c5b8" />
+        {scene.table.row_rules.map((y) =>
+          <line key={y} x1={scene.table!.bounds.x} y1={y}
+            x2={scene.table!.bounds.x + scene.table!.bounds.width} y2={y} stroke="#c7d2c8" />)}
+      </g>}
     </svg>
   );
 }
