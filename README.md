@@ -44,6 +44,11 @@ Tarsim uses React and SVG for the editor, FastAPI for the local API, and LangGra
 
 ## TODO
 
+- [ ] Verify the live authoring workflow end to end with a source-backed diagram. Check citation accuracy, placement-specific revisions, and whether exported files match the approved previews.
+- [ ] Add a worked mathematical example to the acceptance suite. Verify that formulas, exact values, and labels survive layout changes and export.
+- [ ] Extend source intake to PDF and DOCX. Preserve page or paragraph references so authors can trace figure claims back to the source.
+- [ ] Make typography and spacing explicit publication defaults shared by the Designer and renderer. Record the effective settings with each reviewed preview.
+- [ ] Improve recovery from provider and rendering failures. Resume from the last saved step with the brief, source files, and prior previews available.
 - [ ] Develop a modular suite of agent skills for source analysis, figure design, evidence review, revision, and export. Package and validate the suite separately for Copilot, Cursor, Codex, and ChatGPT, using each platform’s supported invocation and artifact formats. The workflows should run independently of the Tarsim web application.
 
 ## License
